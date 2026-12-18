@@ -1,0 +1,63 @@
+================================================================
+ GROUND BRANCH — GBMenu + UE4SS  (drag & drop pack, v1.0.2)
+ by GHOSTMODS
+================================================================
+
+WHAT THIS IS
+  UE4SS v4 + the GBMenu mod menu, pre-packaged and ready to run.
+  The game folder can be named anything ("Ground Branch",
+  "GROUND.BRANCH.v1.1.0", whatever Steam/DRM gave you) — the menu
+  finds the game root at runtime, so renames and moves never
+  break the item catalog.
+
+WHERE IT GOES
+  <Your game folder>\GroundBranch\Binaries\Win64\
+      (the folder containing GroundBranch-Win64-Shipping.exe)
+
+  1. Extract this zip INTO that Win64 folder
+     (merge / overwrite when asked).
+  2. Start the game normally.
+  3. Press Insert or Delete in game — or run the console command: gbmenu
+
+  Layout after extraction (inside Win64\):
+
+    dwmapi.dll              <- UE4SS proxy loader (sits next to the exe)
+    ue4ss\
+      UE4SS.dll             <- the loader itself
+      UE4SS-settings.ini    <- loader settings (relative paths only)
+      LICENSE
+      UE4SS_SDK_Backends\
+      Mods\
+        mods.txt            <- enables GBMenu (GBMenu : 1)
+        shared\             <- ModMenu UMG shell + UEHelpers
+        GBMenu\             <- the mod (Scripts\ + README.md)
+
+ALREADY HAVE UE4SS?
+  You only need two things:
+    - copy  Mods\GBMenu   into your existing Mods\
+    - copy  Mods\shared   into your existing Mods\ (ModMenu + UEHelpers)
+    - add the line  GBMenu : 1  to your Mods\mods.txt
+
+CONTROLS
+  Insert/Delete toggle the menu
+  gbmenu        console command equivalent
+  Ctrl+R        hot-reload the mod in-process (no game restart)
+
+PORTABILITY NOTES
+  - Config lives in
+    %LOCALAPPDATA%\GroundBranch\Saved\Config\WindowsNoEditor\GBMenu.ini
+    (written by the game itself — survives game updates AND game
+    folder moves), mirrored to GBMenu_backup.ini next to the exe.
+  - Item catalog is re-discovered from the loose .kit files at
+    startup and cached per game build; a patch that adds weapons
+    just works. Override the root manually with catalog.root in
+    the config ini if your install is unusual.
+  - Everything logs to ue4ss\UE4SS.log — look for [GBMenu] lines.
+
+TROUBLESHOOTING
+  Menu doesn't open  -> check UE4SS.log shows
+                        "Starting Lua mod 'GBMenu'" and that
+                        mods.txt has  GBMenu : 1
+  A tab is empty     -> its feature module logged an error right
+                        after that line; paste it into a bug report.
+  Stale behaviour    -> Ctrl+R (hot reload) or restart the game.
