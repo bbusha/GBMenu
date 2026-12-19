@@ -19,7 +19,7 @@ local UEHelpers = require("UEHelpers")
 local Compat = {}
 
 Compat.MOD_NAME = "GBMenu"
-Compat.MOD_VERSION = "1.0.4"
+Compat.MOD_VERSION = "1.0.5"
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Alias tables — the ONLY file to edit when a patch renames something.
