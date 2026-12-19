@@ -1,6 +1,6 @@
 # GBMenu — Ground Branch mod menu
 
-**Author: GHOSTMODS** · Version 1.0.2 · Game build 22612 (UE 4.27.2, UE4SS 4.0.0)
+**Author: GHOSTMODS** · Version 1.0.3 · Game build 22612 (UE 4.27.2, UE4SS 4.0.0)
 
 An in-game mod menu for **GROUND BRANCH**: eight tabs — Player / Weapons / AI /
 Loadout / World / Game / Visuals / Info — built on UE4SS v4 and the shared
@@ -34,7 +34,7 @@ evidence file instead of being guessed at.
 
 ## Install — drag & drop pack (recommended)
 
-1. Download **`GBMenu_UE4SS_v1.0.2.zip`** (repo root, or the Releases page).
+1. Download **`GBMenu_UE4SS_v1.0.3.zip`** (repo root, or the Releases page).
 2. Extract it INTO `<Your game folder>\GroundBranch\Binaries\Win64\` —
    the folder containing `GroundBranch-Win64-Shipping.exe`. Merge/overwrite
    when asked. The game folder can be named anything; the mod finds the game

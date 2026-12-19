@@ -19,7 +19,7 @@ local UEHelpers = require("UEHelpers")
 local Compat = {}
 
 Compat.MOD_NAME = "GBMenu"
-Compat.MOD_VERSION = "1.0.2"
+Compat.MOD_VERSION = "1.0.3"
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Alias tables — the ONLY file to edit when a patch renames something.
@@ -49,17 +49,29 @@ end
 -- Evidence mirror: UE4SS.log flushes on its own schedule and can lose the
 -- tail (diag/selfcheck bursts) when the game exits. Every line is also
 -- appended here — open/write/close per line, so even a crash keeps it.
--- (io cwd = GroundBranch/Binaries/Win64.)
-local EVIDENCE_PATH = "ue4ss/Mods/GBMenu/GBMenu_evidence.log"
+-- (Normal io cwd = GroundBranch/Binaries/Win64; a different launch method
+-- can change it — the F: machine produced no evidence file at all — so
+-- try the known cwd shapes and keep the first that opens.)
+local EVIDENCE_PATH = nil
 do
-    local f = io.open(EVIDENCE_PATH, "w")
-    if f ~= nil then
-        f:write("=== GBMenu evidence log — " .. os.date("!%Y-%m-%d %H:%M:%S") .. " UTC ===\n")
-        f:close()
+    local candidates = {
+        "ue4ss/Mods/GBMenu/GBMenu_evidence.log", -- cwd = Binaries\Win64
+        "Mods/GBMenu/GBMenu_evidence.log",       -- cwd = ue4ss\
+        "GBMenu_evidence.log",                   -- cwd = Mods\GBMenu
+    }
+    for _, p in ipairs(candidates) do
+        local f = io.open(p, "w")
+        if f ~= nil then
+            f:write("=== GBMenu evidence log — " .. os.date("!%Y-%m-%d %H:%M:%S") .. " UTC ===\n")
+            f:close()
+            EVIDENCE_PATH = p
+            break
+        end
     end
 end
 
 local function evidence(msg)
+    if EVIDENCE_PATH == nil then return end
     local f = io.open(EVIDENCE_PATH, "a")
     if f ~= nil then
         f:write(tostring(msg) .. "\n")
@@ -937,12 +949,28 @@ function Compat.SelfCheck()
     -- Probing here means even a main-menu character logs the verdict.
     local cm = Compat.Get(pc, "CheatManager")
     local gbCls = Compat.Class("GBCheatManager")
+    -- Null-handle gate BEFORE any method call on cm: mid-spawn (the F:
+    -- machine AV'd here — EXCEPTION_ACCESS_VIOLATION reading 0x10, the
+    -- ClassPrivate offset of a null UObject) the PC's CheatManager property
+    -- can read back as a handle whose instance isn't live yet. IsValid is
+    -- the proven-safe probe (same gate valid() uses everywhere); IsA and
+    -- GetClass on a dead handle both AV, and pcall can't catch a hardware
+    -- exception. Compat.Cheat's alive() gate covers the cheat-press path.
+    local cmLive = false
+    if cm ~= nil then
+        local okv, cv = pcall(function() return cm:IsValid() end)
+        cmLive = (okv and cv) or false
+    end
     L("selfcheck: CheatManager=" .. tostring(cm ~= nil) ..
+      " live=" .. tostring(cmLive) ..
       " | IsA GBCheatManager=" ..
-      tostring(cm ~= nil and gbCls ~= nil and Compat.IsA(cm, gbCls)) ..
+      tostring(cmLive and gbCls ~= nil and Compat.IsA(cm, gbCls)) ..
       " | StaticConstructObject=" .. tostring(type(StaticConstructObject)) ..
       " ExecuteInConsole=" .. tostring(type(ExecuteInConsole)))
-    if cm ~= nil then
+    if cm ~= nil and not cmLive then
+        L("selfcheck: CheatManager handle not live yet (mid-spawn) — " ..
+          "Compat.Cheat will construct on demand")
+    elseif cmLive then
         local okc, cn = pcall(function() return cm:GetClass():GetFullName() end)
         L("selfcheck: CheatManager class=" .. tostring(okc and Compat.ToStr(cn) or "?"))
         -- Class check ONLY — no probe call. The old probe invoked NoTarget
