@@ -19,7 +19,7 @@ local UEHelpers = require("UEHelpers")
 local Compat = {}
 
 Compat.MOD_NAME = "GBMenu"
-Compat.MOD_VERSION = "1.0.3"
+Compat.MOD_VERSION = "1.0.4"
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- Alias tables — the ONLY file to edit when a patch renames something.
@@ -671,6 +671,13 @@ end
 
 function Compat.IsA(obj, cls)
     if obj == nil or cls == nil then return false end
+    -- Null-handle gate FIRST: mid-transition (menu -> Operations, mission
+    -- load) a stale handle's IsA/GetClass AVs and pcall can't catch a
+    -- hardware exception (the 0x10 / -1 reads). IsValid is the proven-safe
+    -- probe — the same gate valid()/cachedRef use everywhere; sentinels and
+    -- wrappers without IsValid fail the pcall and land here as false.
+    local okv, lv = pcall(function() return obj:IsValid() end)
+    if not (okv and lv) then return false end
     local ok, r = pcall(function() return obj:IsA(cls) end)
     if ok and r ~= nil then return r end
     local ok2, c = pcall(function() return obj:GetClass() end)
@@ -724,6 +731,18 @@ end
 -- drop invalidates the cache and the chain re-resolves.
 local lastGunName = nil
 
+-- Breadcrumbs: the Operations-entry AVs (16:38:56 reading -1, omid's 0x10)
+-- landed between log lines mid-transition; one marker per section so the
+-- crash site always lands in GBMenu_evidence.log. Trim EFDBG once the
+-- transition is proven clean.
+local EFDBG = false
+local efN = 0
+local function efMark(s)
+    if not EFDBG then return end
+    efN = efN + 1
+    Compat.Log("[ef" .. efN .. "] " .. s)
+end
+
 function Compat.EquippedFirearm()
     local char = Compat.Char()
     if char == nil then Compat.Diag() return nil end
@@ -733,6 +752,7 @@ function Compat.EquippedFirearm()
         local cached = Compat.InvItems(char, cls)
         for i = 1, #cached do
             if Compat.GetName(cached[i]) == lastGunName then
+                efMark("cache-hit " .. tostring(lastGunName))
                 return cached[i]
             end
         end
@@ -746,14 +766,19 @@ function Compat.EquippedFirearm()
     -- what SetEquipped writes (dump-verified ObjectProperties), while
     -- IsEquipped() on inventory items errored in-game and the old items[1]
     -- fallback can report the WRONG gun when several are carried.
+    efMark("hands")
     for _, slot in ipairs({ "EquippedRight", "EquippedLeft" }) do
         local it = Compat.Get(char, slot)
         if it ~= nil then
             it = Compat.Unwrap(it)
-            if Compat.IsA(it, cls) then return remember(it) end
+            if Compat.IsA(it, cls) then
+                efMark("resolve-hand " .. Compat.GetName(it))
+                return remember(it)
+            end
         end
     end
     local items = Compat.InvItems(char, cls)
+    efMark("items n=" .. #items)
     for i = 1, #items do
         local it = items[i]
         local oke, eq = pcall(function() return it:IsEquipped() end)
@@ -763,14 +788,20 @@ function Compat.EquippedFirearm()
     -- Firearms can also exist as world actors (equipped/holstered on the
     -- skeleton) rather than inventory entries — scan those too, preferring
     -- the equipped one, then one owned by this character.
+    efMark("actorscan")
     local actors = Compat.ActorsOfClass("GBFirearm")
+    efMark("actors n=" .. #actors)
     for _, a in ipairs(actors) do
         local oke, eq = pcall(function() return a:IsEquipped() end)
-        if oke and eq then return remember(a) end
+        if oke and eq then
+            efMark("resolve " .. Compat.GetName(a))
+            return remember(a)
+        end
     end
     for _, a in ipairs(actors) do
         local oko, owner = pcall(function() return a:GetOwner() end)
         if oko and owner ~= nil and Compat.IsA(owner, Compat.Class("GBCharacter")) then
+            efMark("resolve-owner " .. Compat.GetName(a))
             return remember(a)
         end
     end
@@ -1076,6 +1107,9 @@ end
 function Compat.GetName(obj)
     if obj == nil then return "?" end
     obj = Compat.Unwrap(obj)
+    -- Null-handle gate: GetFullName on a dead handle AVs (punches pcall).
+    local okv, lv = pcall(function() return obj:IsValid() end)
+    if not (okv and lv) then return "?" end
     local okf, full = pcall(function() return obj:GetFullName() end)
     if okf and full ~= nil then
         local s = Compat.ToStr(full)

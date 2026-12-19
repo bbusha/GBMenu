@@ -146,7 +146,14 @@ end
 --      menu CLOSED too, so reopening the menu shows live data and the
 --      player never has to press a "scan" button.
 --   3. The vitals line (needs a live character; skipped at the menu).
+local tickN = 0
 Compat.Loop(1000, function()
+    tickN = tickN + 1
+    -- Heartbeat: one evidence line per 20 ticks proves the refresh loop is
+    -- alive (and, with the phase lines above it during debug runs, where it
+    -- died) without flooding UE4SS.log.
+    local hb = (tickN % 20 == 1)
+    if hb then Compat.Log("[tick " .. tickN .. "] alive") end
     Compat.StateToken()
     for _, fname in ipairs(order) do
         local mod = loaded[fname]
@@ -157,6 +164,7 @@ Compat.Loop(1000, function()
             end
         end
     end
+    if hb then Compat.Log("[tick " .. tickN .. "] alive (post-ticks)") end
     -- Keep a vitals line fresh; the status label stays for one-shot messages.
     local pc = Compat.PC()
     local char = Compat.Char()
@@ -167,8 +175,8 @@ Compat.Loop(1000, function()
     local hp = Compat.Get(char, "Health") or "?"
     local mx = Compat.Get(char, "MaxHealth") or "?"
     local st = Compat.Get(char, "Stamina") or "?"
-    ModMenu.SetLabel("Info", "vitals",
-        string.format("FPS %s | HP %s/%s | STA %s", fps, tostring(hp), tostring(mx), tostring(st)))
+    pcall(function() ModMenu.SetLabel("Info", "vitals",
+        string.format("FPS %s | HP %s/%s | STA %s", fps, tostring(hp), tostring(mx), tostring(st))) end)
 end)
 
 -- ── Config fallback load ────────────────────────────────────────────────────
